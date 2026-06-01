@@ -1274,5 +1274,44 @@
         "value": 2.98
       }
     ]
+  },
+  {
+    "source": "https://h-da.de/studium/studienorganisation/semesterbeitrag",
+    "fetched_at": "2026-06-01T04:48:50.420635Z",
+    "semester": "Wintersemester 2026/2027",
+    "total": "Wintersemester 2026/2027: 401 €",
+    "total_value": 401.0,
+    "items": [
+      {
+        "name": "Studierendenwerksbeitrag",
+        "amount": "103,00 €",
+        "value": 103.0
+      },
+      {
+        "name": "Kulturticket",
+        "amount": "2,71 €",
+        "value": 2.71
+      },
+      {
+        "name": "Studierendenschaftsbeitrag",
+        "amount": "15,51 €",
+        "value": 15.51
+      },
+      {
+        "name": "Verwaltungskostenbeitrag*",
+        "amount": "50,00 €",
+        "value": 50.0
+      },
+      {
+        "name": "bundesweites Semesterticket",
+        "amount": "226,80 €",
+        "value": 226.8
+      },
+      {
+        "name": "Leihfahrradsystem",
+        "amount": "2,98 €",
+        "value": 2.98
+      }
+    ]
   }
 ]
