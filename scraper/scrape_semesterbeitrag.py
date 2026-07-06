@@ -76,6 +76,27 @@ def parse(html):
     return result
 
 
+def log_parsed_result(result):
+    print(
+        "Gescannte Daten: semester={!r}, total={!r}, total_value={!r}, items={}".format(
+            result.get("semester"),
+            result.get("total"),
+            result.get("total_value"),
+            len(result.get("items", [])),
+        )
+    )
+    if not result.get("semester") or not result.get("total") or result.get("total_value") is None:
+        print(
+            "WARNUNG: Parsergebnis unvollstaendig "
+            "(semester={!r}, total={!r}, total_value={!r})".format(
+                result.get("semester"),
+                result.get("total"),
+                result.get("total_value"),
+            ),
+            file=sys.stderr,
+        )
+
+
 def save(result):
     os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -96,6 +117,8 @@ def save(result):
         except (OSError, json.JSONDecodeError):
             history = []
 
+    print("History geladen: {} Eintraege".format(len(history)))
+
     # Baue Set existierender Semester-Keys (nur Einträge mit 'semester')
     existing_semesters = set()
     for h in history:
@@ -104,6 +127,7 @@ def save(result):
             existing_semesters.add(sk)
 
     result_sem = semester_key(result.get("semester"))
+    print("Normalisierter Semester-Key: {!r}".format(result_sem))
 
     # Wenn das Semester bereits in history existiert -> skip (keine doppelte Semester-Zeile)
     if result_sem and result_sem in existing_semesters:
@@ -111,6 +135,7 @@ def save(result):
         return False
 
     # Neues oder unbekanntes Semester -> immer anhängen
+    print("Eintrag wird angehaengt: Semester-Key {!r} ist noch nicht in history.".format(result_sem))
     history.append(result)
     try:
         with open(HISTORY_PATH, "w", encoding="utf-8") as f:
@@ -130,8 +155,8 @@ def main():
         print("Fehler beim Laden der Seite:", e, file=sys.stderr)
         sys.exit(2)
     parsed = parse(resp.text)
+    log_parsed_result(parsed)
     changed = save(parsed)
-    print("Gescannte Daten:", parsed.get("semester"), parsed.get("total"))
     if changed:
         print("Daten haben sich geändert — Dateien aktualisiert.")
         # Rückgabewert 0 auch bei Änderung (workflow entscheidet über Commit)
