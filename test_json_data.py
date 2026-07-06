@@ -92,7 +92,11 @@ def _validate_semester_matches_total_prefix(history) -> list[str]:
     errors: list[str] = []
 
     for entry in history:
-        semester = entry.get("semester", "").strip()
+        semester_raw = entry.get("semester", "")
+        semester = semester_raw.strip() if isinstance(semester_raw, str) else ""
+        if not semester:
+            errors.append(f"{semester_raw!r}: semester fehlt oder ist kein Text")
+            continue
         total = entry.get("total", "")
 
         extracted = _extract_semester_prefix(total)
@@ -203,10 +207,16 @@ def _validate_no_negative_values(history) -> list[str]:
     errors: list[str] = []
     for entry in history:
         semester = entry.get("semester")
-        if entry.get("total_value", 0) < 0:
+        total_value = entry.get("total_value")
+        if total_value is None:
+            continue
+        if total_value < 0:
             errors.append(f"{semester}: total_value negativ")
         for item in entry.get("items", []):
-            if item.get("value", 0) < 0:
+            value = item.get("value")
+            if value is None:
+                continue
+            if value < 0:
                 errors.append(f"{semester} - {item.get('name')}: value negativ")
     return errors
 
