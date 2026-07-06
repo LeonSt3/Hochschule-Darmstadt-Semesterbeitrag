@@ -34,6 +34,30 @@ def amount_to_number(text):
         return None
 
 
+def parse_total_text(text):
+    txt = clean_amount(" ".join(str(text).split()))
+    if not txt:
+        return None
+
+    m = re.match(r"^((?:Sommer|Winter)semester\s+\d{4}(?:/\d{2,4})?)\s*:\s*(.+)", txt, flags=re.IGNORECASE)
+    if m:
+        semester = m.group(1).strip()
+        amount = m.group(2).strip()
+        return semester, "{}: {}".format(semester, amount), amount_to_number(amount)
+
+    m = re.search(
+        r"Semesterbeitrag\s+f.r\s+das\s+((?:Sommer|Winter)semester\s+\d{4}(?:/\d{2,4})?)\s+betr.gt\s+([0-9][0-9.,]*\s*(?:€|EUR|Euro)?)",
+        txt,
+        flags=re.IGNORECASE,
+    )
+    if m:
+        semester = m.group(1).strip()
+        amount = m.group(2).strip()
+        return semester, "{}: {}".format(semester, amount), amount_to_number(amount)
+
+    return None
+
+
 def parse(html):
     soup = BeautifulSoup(html, "html.parser")
     result = {"source": URL, "fetched_at": datetime.utcnow().isoformat() + "Z", "semester": None,
@@ -53,6 +77,24 @@ def parse(html):
                 result["total_value"] = amount_to_number(m.group(2))
             else:
                 result["semester"] = txt
+        if not result["semester"]:
+            for text in h2.find_all_next(string=True, limit=30):
+                parsed_total = parse_total_text(text)
+                if parsed_total:
+                    result["semester"], result["total"], result["total_value"] = parsed_total
+                    break
+    if not result["semester"]:
+        for tag in soup.find_all(["p", "div", "span"]):
+            parsed_total = parse_total_text(tag.get_text(" ", strip=True))
+            if parsed_total:
+                result["semester"], result["total"], result["total_value"] = parsed_total
+                break
+    if not result["semester"]:
+        for text in soup.find_all(string=True):
+            parsed_total = parse_total_text(text)
+            if parsed_total:
+                result["semester"], result["total"], result["total_value"] = parsed_total
+                break
 
     # Tabelle: Zusammensetzung
     # Suche nach table im nächsten container
@@ -97,6 +139,19 @@ def log_parsed_result(result):
         )
 
 
+def parsed_entry_errors(result):
+    errors = []
+    if not result.get("semester"):
+        errors.append("semester fehlt")
+    if not result.get("total"):
+        errors.append("total fehlt")
+    if result.get("total_value") is None:
+        errors.append("total_value fehlt")
+    if not result.get("items"):
+        errors.append("items fehlen")
+    return errors
+
+
 def save(result):
     os.makedirs(OUT_DIR, exist_ok=True)
 
@@ -128,6 +183,9 @@ def save(result):
 
     result_sem = semester_key(result.get("semester"))
     print("Normalisierter Semester-Key: {!r}".format(result_sem))
+    if not result_sem:
+        print("Kein gueltiges Semester erkannt, history.json wird nicht veraendert.", file=sys.stderr)
+        return False
 
     # Wenn das Semester bereits in history existiert -> skip (keine doppelte Semester-Zeile)
     if result_sem and result_sem in existing_semesters:
@@ -156,6 +214,13 @@ def main():
         sys.exit(2)
     parsed = parse(resp.text)
     log_parsed_result(parsed)
+    parse_errors = parsed_entry_errors(parsed)
+    if parse_errors:
+        print("Fehler beim Parsen der Seite, history.json wird nicht veraendert:", file=sys.stderr)
+        for err in parse_errors:
+            print("- " + err, file=sys.stderr)
+        sys.exit(1)
+
     changed = save(parsed)
     if changed:
         print("Daten haben sich geändert — Dateien aktualisiert.")
