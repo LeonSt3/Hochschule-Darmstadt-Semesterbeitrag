@@ -1,13 +1,17 @@
 import json
+import math
 import os
 import re
 from datetime import datetime
 
 import matplotlib.pyplot as plt
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 OUT_DIR = os.path.join(os.path.dirname(__file__), "data")
 HISTORY_PATH = os.path.join(OUT_DIR, "history.json")
 PNG_PATH = os.path.join(OUT_DIR, "semester_plot.png")
+CHANGES_PNG_PATH = os.path.join(OUT_DIR, "semester_changes.png")
+RANKING_START_YEAR = 2014
 
 EPSILON = 1e-9
 
@@ -308,11 +312,103 @@ def plot_and_save(labels, totals, stack_values, components_order):
     print("Plot gespeichert:", PNG_PATH)
 
 
+
+def semester_index(label):
+    m = re.fullmatch(r"(Sommer|Winter)semester\s+(\d{4})(?:/\d{2,4})?", label)
+    if not m:
+        raise ValueError(f"Unbekanntes Semesterformat: {label!r}")
+    return 2 * int(m[2]) + (m[1] == "Winter")
+
+def amount(row):
+    x = row.get("total_value")
+    return x if isinstance(x, (int, float)) and math.isfinite(x) and x >= 0 else None
+
+def changes(history):
+    """Berechne Änderungen ausschließlich zum direkten Vorsemester."""
+    amounts = {}
+    for row in history:
+        idx = semester_index(row["semester"])
+        if idx in amounts:
+            raise ValueError(f"Doppeltes Semester: {row['semester']}")
+        amounts[idx] = amount(row)
+    result = []
+    for idx in range(min(amounts, default=0)+1, max(amounts, default=0)+1):
+        previous, current = amounts.get(idx-1), amounts.get(idx)
+        if previous is None or previous == 0 or current is None:
+            result.append((idx, None, None, previous, current))
+        else:
+            result.append((idx, (current-previous)/previous*100, current-previous, previous, current))
+    return result
+
+def signed(x, decimals=1):
+    if x == 0:
+        return "0"
+    return f"{x:+.{decimals}f}".replace(".", ",").replace("-", "−")
+
+
+def euro(v):
+    return f"{v:,.2f}".replace(",", "_").replace(".", ",").replace("_", ".").removesuffix(",00") + " €"
+
+
+def plot_largest_increases(rows):
+    series=[r for r in changes(rows) if r[1] is not None]
+    if not series:
+        return
+    latest=series[-1]
+    selected=sorted((r for r in series if r[0] >= 2 * RANKING_START_YEAR and r[2]>0),key=lambda r:(-r[2],-r[0]))[:7]
+    if not selected:
+        return
+    navy, muted, paper, warm, teal='#162C43','#50677C','#F7F9FC','#BB512F','#087A70'
+    fig,ax=plt.subplots(figsize=(11.7,7.05),facecolor=paper)
+    fig.subplots_adjust(left=.295,right=.741,bottom=.18,top=.69)
+    def ft(x,y,s,**kw): fig.text(x,y,s,color=kw.pop('color',navy),**kw)
+    ft(.07,.945,'HOCHSCHULE DARMSTADT  /  SEMESTERBEITRAG',fontsize=10,color=muted,weight='bold')
+    ft(.07,.873,'Wann stieg der Semesterbeitrag am stärksten?',fontsize=24,weight='bold')
+    ft(.07,.815,f'Die größten Erhöhungen seit {RANKING_START_YEAR}, sortiert nach Euro.',fontsize=11.5,color=muted)
+    ft(.07,.749,'SEMESTER',fontsize=9,color=muted,weight='bold')
+    ft(.30,.749,'KREIS = VORHER      •      VOLLER PUNKT = NACHHER',fontsize=8.2,color=muted,weight='bold')
+    ft(.79,.749,'ERHÖHUNG',fontsize=9,color=muted,weight='bold')
+    ax.set_facecolor(paper)
+    ax.set_axisbelow(True)
+    ax.grid(axis='x',color='#DDE4ED',lw=.8)
+    for sp in ax.spines.values(): sp.set_visible(False)
+    ax.tick_params(axis='x',length=0,pad=10,labelcolor=muted,labelsize=9)
+    ax.tick_params(axis='y',left=False,labelleft=False)
+    def name(i):
+        y,w=divmod(i,2)
+        return f'Winter {y}/{(y + 1) % 100:02d}' if w else f'Sommer {y}'
+    lo = min(min(r[3], r[4]) for r in selected)
+    hi = max(max(r[3], r[4]) for r in selected)
+    pad = max(20, (hi - lo) * .105)
+    ax.set_xlim(lo - pad, hi + pad)
+    ax.set_ylim(len(selected) - .46, -.54)
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10], integer=True))
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda x,_:f'{x:g} €'))
+    for k,(i,p,d,prev,now) in enumerate(selected):
+        current=i==latest[0]
+        c=teal if current else warm
+        if current: ax.axhspan(k-.43,k+.43,color='#E0F1EE',zorder=0)
+        ax.hlines(k,prev,now,lw=3.0,color=c,zorder=3)
+        ax.scatter(prev,k,s=67,facecolor=paper,edgecolor=c,linewidth=2,zorder=4)
+        ax.scatter(now,k,s=68,facecolor=c,edgecolor=paper,linewidth=.7,zorder=4)
+        yfig = fig.transFigure.inverted().transform(ax.transData.transform((lo, k)))[1]
+        ft(.07,yfig,name(i),fontsize=12,weight='bold' if current else 'normal',va='center')
+        ax.annotate(euro(prev),(prev,k),xytext=(-8,0),textcoords='offset points',ha='right',va='center',color=muted,fontsize=9)
+        ax.annotate(euro(now),(now,k),xytext=(8,0),textcoords='offset points',ha='left',va='center',color=navy,fontsize=9,weight='bold')
+        ft(.79,yfig,f'{signed(d, 0 if float(d).is_integer() else 2)} €   /   {signed(p)} %',fontsize=11,weight='bold',color=c,va='center')
+    ft(.07,.08,'Vergleich jeweils mit dem direkten Vorsemester. Die frühere Studiengebührenphase 2007/08 liegt außerhalb des Ausschnitts.',fontsize=8.5,color=muted)
+    os.makedirs(OUT_DIR, exist_ok=True)
+    fig.savefig(CHANGES_PNG_PATH, dpi=150)
+    plt.close(fig)
+    print('Plot gespeichert:', CHANGES_PNG_PATH)
+
+
 def main():
     entries = load_entries()
     labels, rows, components_order = build_table(entries)
     totals, stack_values, missing_flags = totals_and_stacks(labels, rows, components_order)
     plot_and_save(labels, totals, stack_values, components_order)
+    plot_largest_increases(entries)
 
 
 if __name__ == "__main__":
