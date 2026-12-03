@@ -1313,5 +1313,44 @@
         "value": 2.98
       }
     ]
+  },
+  {
+    "source": "https://h-da.de/studium/studienorganisation/semesterbeitrag",
+    "fetched_at": "2026-12-03T22:07:41.116214Z",
+    "semester": "Sommersemester 2027",
+    "total": "Sommersemester 2027: 438 €",
+    "total_value": 438.0,
+    "items": [
+      {
+        "name": "Studierendenwerksbeitrag",
+        "amount": "131,00 €",
+        "value": 131.0
+      },
+      {
+        "name": "Kulturticket",
+        "amount": "8,48 €",
+        "value": 8.48
+      },
+      {
+        "name": "Studierendenschaftsbeitrag",
+        "amount": "17,44 €",
+        "value": 17.44
+      },
+      {
+        "name": "Verwaltungskostenbeitrag*",
+        "amount": "50,00 €",
+        "value": 50.0
+      },
+      {
+        "name": "bundesweites Semesterticket",
+        "amount": "226,80 €",
+        "value": 226.8
+      },
+      {
+        "name": "Leihfahrradsystem",
+        "amount": "4,28 €",
+        "value": 4.28
+      }
+    ]
   }
 ]
