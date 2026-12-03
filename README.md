@@ -2,11 +2,18 @@
 
 ![Semesterbeitrag](data/semester_plot.png)
 
+## Größte Erhöhungen zum Vorsemester
+
+![Die sieben größten Beitragserhöhungen seit 2014: alter und neuer Beitrag sowie Änderung in Euro und Prozent](data/semester_changes.png)
+
+Jede Zeile vergleicht den veröffentlichten Gesamtbeitrag mit dem des direkten Vorsemesters. Gezeigt werden die sieben größten Erhöhungen seit 2014, sortiert nach Euro. Die Grafik wird bei neuen Beitragsdaten automatisch aktualisiert.
+
 ## Kurzbeschreibung
 - Scraper für die Semesterbeiträge der Hochschule Darmstadt.
 - Speichert:
   - `data/history.json` — Zeitreihe
-  - `data/semester_plot.png` — generierte Visualisierung
+  - `data/semester_plot.png` — Zusammensetzung des Beitrags
+  - `data/semester_changes.png` — Vorher-Nachher-Vergleich der größten Erhöhungen
 
 ## Funfacts:
 
